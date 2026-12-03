@@ -29,10 +29,16 @@ target_link_libraries(de INTERFACE
     CUDA::cudart CUDA::cublas Eigen3::Eigen
 )
 
-# TODO: add targets as sources land
+add_library(de_ekf_gpu STATIC src/ekf.cu)
+target_link_libraries(de_ekf_gpu PUBLIC de)
+
 add_executable(test_ekf_cpu_ref tests/test_ekf_cpu_ref.cpp)
 target_link_libraries(test_ekf_cpu_ref PRIVATE de)
+
+add_executable(test_ekf_gpu tests/test_ekf_gpu.cu)
+target_link_libraries(test_ekf_gpu PRIVATE de_ekf_gpu)
 # add_executable(bench_drift benchmarks/bench_drift.cpp)
 
 enable_testing()
 add_test(NAME ekf_cpu_ref COMMAND test_ekf_cpu_ref)
+add_test(NAME ekf_gpu COMMAND test_ekf_gpu)

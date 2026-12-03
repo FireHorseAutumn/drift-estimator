@@ -30,7 +30,21 @@ No sibling repos, no archive code. All kernels are self-contained here
 drift injection; SuperPoint/LightGlue ONNX weights are public.
 
 ## TODO (in order)
-1. [ ] `src/ekf.cu` — persistent-EKF kernel (P in shared memory)
+1. [x] `src/ekf.cu` — persistent-EKF kernel (P in shared memory): one launch
+   runs the whole sequence, nominals and the 6N x 6N covariance resident in
+   one block's shared memory from first predict to last retraction. Same
+   math and same rejection contract as the reference, deterministic run to
+   run. Host API `include/de/ekf_gpu.hpp`; gate `tests/test_ekf_gpu.cu` (29
+   checks, ctest 2/2 with the reference suite untouched): device Jacobians
+   3.8e-10 vs the reference's 7.3e-10 under the same numeric-diff gate; on
+   the reference's own sequences drift held at 1.7554e-03 vs 2.5712e-02
+   (14.7x) with accepted counts matching the reference on all 6000
+   observations; 10% outliers rejected (gated 1.7355e-03, ungated 5.1026e-02);
+   P exactly symmetric / PSD over 5000 steps (min eigenvalue 2.2e-07);
+   detect-before-correct bitwise, stat 6.156 clean vs 7742.052 drifting;
+   every rejection path leaves the state bitwise untouched; GPU-vs-CPU
+   agreement max |dP| 2.6e-19 (2000 steps) / 2.2e-18 (5000 steps).
+   Correctness rung: no perf claims yet.
 2. [ ] `include/de/joseph.cuh` — WMMA Joseph form
 3. [ ] `src/matcher_1bit.cu` — bit-packed descriptors, XOR-popcount GEMM + fused epilogue
 4. [ ] `data/gen_synthetic_drift.py` — inject drift into EuRoC GT poses
