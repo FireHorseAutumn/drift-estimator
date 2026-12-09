@@ -1,13 +1,15 @@
-# drift-estimator (A2 — the novel one)
+# drift-estimator
 
 Matcher-agnostic pose observations -> innovation-gated EKF over 6N stacked
 extrinsics -> sliding-window pose-graph re-solve -> atomic extrinsics swap.
 Detect-before-correct mode supported.
 
-## Claims
+## Implemented
 - Persistent EKF: 18x18 covariance P resident in shared memory across the whole
-  sequence. No library call sequence can keep state resident across frames —
-  this is the "no library can express this" claim.
+  sequence. The implementation keeps state resident across frames instead of
+  reloading it for separate library calls.
+
+## Planned
 - WMMA Joseph form on 18x18 batched symmetric updates.
 - Hamming-kNN as 1-bit GEMM with fused top-2 + Lowe-ratio epilogue (CPU matcher
   bar: 30-80 ms/pair).
@@ -25,9 +27,10 @@ Detect-before-correct mode supported.
 - `data/`        — EuRoC download script, synthetic-drift generator
 
 ## Standalone
-No sibling repos, no archive code. All kernels are self-contained here
-(EKF, Joseph form, 1-bit matcher). Datasets: EuRoC (public) plus synthetic
-drift injection; SuperPoint/LightGlue ONNX weights are public.
+No sibling repos, no archive code. The implemented EKF and its tests are
+self-contained here. The WMMA Joseph and 1-bit matcher kernels remain planned.
+Datasets: EuRoC (public) plus synthetic drift injection; SuperPoint/LightGlue
+ONNX weights are public.
 
 ## TODO (in order)
 1. [x] `src/ekf.cu` — persistent-EKF kernel (P in shared memory): one launch
@@ -38,8 +41,9 @@ drift injection; SuperPoint/LightGlue ONNX weights are public.
    checks, ctest 2/2 with the reference suite untouched): device Jacobians
    3.8e-10 vs the reference's 7.3e-10 under the same numeric-diff gate; on
    the reference's own sequences drift held at 1.7554e-03 vs 2.5712e-02
-   (14.7x) with accepted counts matching the reference on all 6000
-   observations; 10% outliers rejected (gated 1.7355e-03, ungated 5.1026e-02);
+   (14.7x, synthetic only; no EuRoC result) with accepted counts matching
+   the reference on all 6000 observations; 10% outliers rejected (gated
+   1.7355e-03, ungated 5.1026e-02);
    P exactly symmetric / PSD over 5000 steps (min eigenvalue 2.2e-07);
    detect-before-correct bitwise, stat 6.156 clean vs 7742.052 drifting;
    every rejection path leaves the state bitwise untouched; GPU-vs-CPU
@@ -56,8 +60,9 @@ drift injection; SuperPoint/LightGlue ONNX weights are public.
    Joseph-form covariance writes), self-contained SE(3) in
    `include/de/se3.hpp`. Suite: analytic Jacobians vs numerical
    differentiation (7e-10), synthetic random-walk drift held at 1.8e-3 vs
-   2.6e-2 uncorrected (14.7x), 10% gross outliers rejected (ungated control
-   29x worse — the archived innovation-gate bias-slip regression, covered),
+   2.6e-2 uncorrected (14.7x, synthetic only; no EuRoC result), 10% gross
+   outliers rejected (ungated control 29x worse — the archived
+   innovation-gate bias-slip regression, covered),
    P exactly symmetric / PSD over 5000 steps, detect-before-correct mode
    leaves nominals bitwise untouched with the R-only misfit stat separating
    a drifting rig from a consistent one at >1000x. Max-pass sweep same day:
